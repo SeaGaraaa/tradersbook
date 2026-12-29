@@ -1252,3 +1252,5 @@ body.nb-dragmode, body.nb-dragmode * { cursor: grabbing !important; user-select:
 .mt5-ticket { margin: 4px 0 14px; }
 .mt5-ticket img { display: block; width: 100%; max-width: 560px; height: auto; border-radius: 14px; }
 .mt5-ticket .hint { margin-top: 6px; }
+.nw-none { display: flex; flex-direction: column; align-items: center; gap: 8px; line-height: 1.5; }
+.nw-mhint { margin: 0; }

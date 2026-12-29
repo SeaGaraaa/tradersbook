@@ -1,8 +1,10 @@
-"""Календарь Forex Factory + факт из TradingView -> calendar.json для вкладки «Новости».
+"""Календарь Forex Factory + Metals Mine + факт из TradingView -> calendar.json для вкладки «Новости».
 
 Запускается GitHub Actions каждые 10 минут. Forex Factory загружается не чаще раза в 50 минут
 (выгрузка обновляется раз в час, частые запросы блокируются). TradingView — при каждом запуске:
 из него берутся фактические значения (actual) и события, которых нет у Forex Factory.
+Metals Mine (тот же издатель, новости для металлов) — вместе с Forex Factory: общие события получают
+пометку mm, а те, которых у Forex Factory нет (запасы меди LME и др.), добавляются как src=mm.
 Прошлые недели берутся из уже опубликованного calendar.json и хранятся 8 недель.
 Если Forex Factory не ответил или прошло меньше 50 минут с прошлой загрузки — публикуется прежний файл.
 Аргумент: путь к выходному файлу.
@@ -10,11 +12,13 @@
 import hashlib
 import json
 import sys
+import time
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 
 FEED = "https://nfs.faireconomy.media/ff_calendar_thisweek.xml"
+METALS = "https://nfs.faireconomy.media/mm_calendar_thisweek.xml"
 PUBLISHED = "https://seagaraaa.github.io/tradersbook/calendar.json"
 UA = {"User-Agent": "TradersBook calendar (hourly; github.com/SeaGaraaa/tradersbook)"}
 KEEP_DAYS = 56
@@ -163,7 +167,7 @@ def merge_tv(events, tv):
     events = [e for e in events if not (e.get("src") == "tv" and lo <= ts(e) <= hi)]
     pairs = []
     for i, e in enumerate(events):
-        if not e.get("exact"):
+        if not e.get("exact") or e.get("src") == "mm":
             continue
         ms, a = ts(e), toks(e["title"])
         for j, v in enumerate(tv):
@@ -197,7 +201,7 @@ def merge_tv(events, tv):
         for k in ("forecast", "previous"):
             if not e.get(k) and v[k]:
                 e[k] = v[k]
-    ff = [(e["cur"], ts(e)) for e in events if e.get("src") != "tv"]
+    ff = [(e["cur"], ts(e)) for e in events if not e.get("src")]
     added = 0
     for j, v in enumerate(tv):
         if j in used_v or any(c == v["cur"] and abs(t - v["ms"]) <= 600 for c, t in ff):
@@ -209,6 +213,30 @@ def merge_tv(events, tv):
                        "actual": v["actual"], "url": url, "src": "tv"})
         added += 1
     print("tradingview matched:", len(used_v), "added:", added)
+    return events
+
+
+def merge_mm(events, mm):
+    """Пометка mm событиям, которые есть в календаре металлов; недостающие — отдельными событиями src=mm."""
+    lo, hi = min(e["t"][:10] for e in mm), max(e["t"][:10] for e in mm)
+    events = [e for e in events if not (e.get("src") == "mm" and lo <= e["t"][:10] <= hi)]
+    by_id = {e["id"]: e for e in events}
+    ff = [e for e in events if not e.get("src")]
+    marked = added = 0
+    for m in mm:
+        e = by_id.get(m["id"])
+        if not e:  # то же событие под чуть другим названием (Flash CPI y/y = Spanish Flash CPI y/y)
+            a = toks(m["title"])
+            e = next((x for x in ff if x["cur"] == m["cur"] and x["t"] == m["t"] and x["exact"]
+                      and x["previous"] == m["previous"] and x["forecast"] == m["forecast"]
+                      and (a <= toks(x["title"]) or toks(x["title"]) <= a)), None)
+        if e:
+            e["mm"] = 1
+            marked += 1
+        else:
+            events.append({**m, "mm": 1, "src": "mm"})
+            added += 1
+    print("metals marked:", marked, "added:", added)
     return events
 
 
@@ -235,7 +263,21 @@ def main(path):
         week = {e["t"][:10] for e in fresh}
         lo, hi = min(week), max(week)
         # события текущей недели заменяются свежими, прошлые недели остаются
-        events = [e for e in events if not (lo <= e["t"][:10] <= hi)] + fresh
+        events = [e for e in events if not (lo <= e["t"][:10] <= hi) or e.get("src") == "mm"] + fresh
+        marks = {e["id"] for e in old.get("events", []) if e.get("mm")}
+        for e in fresh:  # если Metals Mine сейчас не ответит, прежние пометки останутся
+            if e["id"] in marks:
+                e["mm"] = 1
+    mm_ok = False
+    if ok or not old.get("mmFetched"):
+        try:
+            time.sleep(2)
+            mm = parse(get(METALS))
+            if mm:
+                events = merge_mm(events, mm)
+                mm_ok = True
+        except Exception as e:  # остаётся прежний календарь металлов
+            print("metals:", e)
     tv_ok = False
     try:
         tv = tv_fetch(now)
@@ -248,8 +290,9 @@ def main(path):
     cutoff = (now - timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%d")
     events = sorted((e for e in events if e["t"][:10] >= cutoff), key=lambda e: (e["t"], e["cur"], e["title"]))
     data = {
-        "source": "Forex Factory (forexfactory.com) + TradingView",
+        "source": "Forex Factory (forexfactory.com) + Metals Mine (metalsmine.com) + TradingView",
         "fetched": now.strftime("%Y-%m-%dT%H:%M:%SZ") if ok else old.get("fetched", ""),
+        "mmFetched": now.strftime("%Y-%m-%dT%H:%M:%SZ") if mm_ok else old.get("mmFetched", ""),
         "tvFetched": now.strftime("%Y-%m-%dT%H:%M:%SZ") if tv_ok else old.get("tvFetched", ""),
         "events": events,
     }

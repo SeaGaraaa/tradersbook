@@ -1346,7 +1346,7 @@ function renderNews() {
     const status = hot.has(e.id) ? `<span class="nw-badge hot">${tr("опасно")}</span>`
       : e.id === nextId ? `<span class="nw-badge next">${tr("через {t}", { t: `<span data-cd="${e.ms}">${left(e.ms - now)}</span>` })}</span>`
       : past && !e.actual ? `<a class="nw-badge done" href="${esc(e.url)}" target="_blank" rel="noopener" title="${tr("Факта пока нет — открыть событие на сайте")}">${tr("вышла")} ↗</a>` : "";
-    const src = e.src === "tv" ? ` <span class="nw-badge src" title="${tr("Этого события нет у Forex Factory — взято из TradingView")}">TV</span>` : "";
+    const src = e.src === "mm" ? ` <span class="nw-badge src" title="${tr("Этого события нет у Forex Factory — взято из календаря металлов Metals Mine")}">MM</span>` : e.src === "tv" ? ` <span class="nw-badge src" title="${tr("Этого события нет у Forex Factory — взято из TradingView")}">TV</span>` : "";
     return head + `<div class="${cls}">
       <div class="nw-time">${e.exact ? hm(e.ms) : esc(e.label || tr("весь день"))}</div>
       <div class="nw-cur">${esc(e.cur)}</div>
@@ -1358,6 +1358,14 @@ function renderNews() {
     </div>`;
   }).join("");
   const chip = (on, attr, label, cls = "") => `<button type="button" class="chip ${cls} ${on ? "on" : ""}" ${attr}>${label}</button>`;
+  let none = "";
+  if (!list.length && D.events.length) {
+    const { next, other } = News.nearest();
+    none = `<div class="empty nw-none"><div>${tr("По этому фильтру новостей нет")}</div>
+      ${next && f.range !== "past" ? `<div>${tr("Ближайшая: {d}, {h}", { d: esc(dayTitle(next.ms)), h: hm(next.ms) })} · <b>${esc(next.cur)}</b> ${esc(next.title)}</div>` : ""}
+      ${next && !["week", "past"].includes(f.range) ? `<button type="button" class="link-btn" data-nwrange="week">${tr("Показать 7 дней")}</button>` : ""}
+      ${other ? `<button type="button" class="link-btn" data-nwimpall="1">${tr("Показать новости с любым влиянием: {n}", { n: other })}</button>` : ""}</div>`;
+  }
   const fetched = D.fetched ? new Date(D.fetched) : null, tvAt = D.tvFetched ? new Date(D.tvFetched) : null;
   $("#view").innerHTML = `<div class="nw-page">
     <div class="nw-head"><h2>${tr("Новости")}</h2><span class="muted">${tr("Экономический календарь Forex Factory + TradingView · время {tz}", { tz: utcLabel() })}</span></div>
@@ -1376,10 +1384,11 @@ function renderNews() {
         <div class="chips">${News.IMPACTS.map((i) => chip(f.impact.includes(i), `data-nwimp="${i}"`, `<span class="imp-dot"></span>${tr(IMP_RU[i])}`, "imp-chip imp-" + i.toLowerCase())).join("")}</div>
       </div>
       <div class="nw-group">
-        <div class="nw-ghead"><span>${tr("Валюты")}</span>
+        <div class="nw-ghead"><span>${tr("Валюты и металлы")}</span>
           ${mine.length ? `<button type="button" class="link-btn" data-nwmine="1">${tr("Мои активы: {c}", { c: mine.join(", ") })}</button>` : ""}
           <button type="button" class="link-btn" data-nwall="1">${tr("Все")}</button></div>
-        <div class="chips">${News.CURRENCIES.filter((c) => c !== "All").map((c) => chip(f.cur.includes(c), `data-nwcur="${c}"`, c)).join("")}</div>
+        <div class="chips">${News.CURRENCIES.filter((c) => c !== "All").map((c) => chip(!f.metals && f.cur.includes(c), `data-nwcur="${c}"`, c)).join("")}${chip(f.metals, 'data-nwmetals="1"', tr("Металлы (XAU, XAG)"))}</div>
+        ${f.metals ? `<div class="hint nw-mhint">${tr("Только новости для металлов: календарь Metals Mine и новости США. Нажми валюту, чтобы вернуться к валютам.")}</div>` : ""}
       </div>
       <div class="nw-group">
         <div class="nw-ghead"><span>${tr("Тип события")}</span><button type="button" class="link-btn" data-nwtypeall="1">${tr("Все")}</button></div>
@@ -1393,7 +1402,7 @@ function renderNews() {
     </section>
     <section class="panel nw-list">
       <div class="nw-row nw-thead"><div>${tr("Время")}</div><div>${tr("Валюта")}</div><div>${tr("Влияние")}</div><div>${tr("Событие")}</div><div>${tr("Факт")}</div><div>${tr("Прогноз")}</div><div>${tr("Пред.")}</div></div>
-      ${rows || `<div class="empty">${D.events.length ? tr("По этому фильтру новостей нет") : tr("Календарь загружается…")}</div>`}
+      ${rows || none || `<div class="empty">${tr("Календарь загружается…")}</div>`}
     </section>
     <div class="hint nw-foot">${tr("Список и важность — Forex Factory (обновляется раз в час{t}). Факт, а также события, которых нет у Forex Factory (метка TV), — TradingView: сервер проверяет его каждые 10 минут{v}, поэтому факт появляется через 5–20 минут после выхода новости. ▲/▼ — факт выше или ниже прогноза.", { t: fetched ? tr(", последняя — в {h}", { h: hm(fetched.getTime()) }) : "", v: tvAt ? tr(", последняя проверка — в {h}", { h: hm(tvAt.getTime()) }) : "" })} ${News.loadedAt() ? tr("Приложение проверило в {h}.", { h: hm(News.loadedAt()) }) : ""}</div>
   </div>`;
@@ -1412,14 +1421,15 @@ function newsClick(b) {
   const d = b.dataset, f = News.filter();
   const tog = (arr, x) => (arr.includes(x) ? arr.filter((y) => y !== x) : [...arr, x]);
   if (d.nwimp) { newsSet({ impact: tog(f.impact, d.nwimp) }); return true; }
-  if (d.nwcur) { newsSet({ cur: tog(f.cur, d.nwcur) }); return true; }
-  if (d.nwmine) { newsSet({ cur: News.currenciesOf(S.lists.pair) }); return true; }
-  if (d.nwall) { newsSet({ cur: News.CURRENCIES.slice() }); return true; }
+  if (d.nwmetals) { newsSet({ metals: !f.metals }); return true; }
+  if (d.nwcur) { newsSet(f.metals ? { metals: false, cur: f.cur.includes(d.nwcur) ? f.cur : [...f.cur, d.nwcur] } : { cur: tog(f.cur, d.nwcur) }); return true; }
+  if (d.nwmine) { newsSet({ metals: false, cur: News.currenciesOf(S.lists.pair) }); return true; }
+  if (d.nwall) { newsSet({ metals: false, cur: News.CURRENCIES.slice() }); return true; }
   if (d.nwrange) { newsSet({ range: d.nwrange }); return true; }
   if (d.nwtype) { const t = tog(f.types || News.TYPES, d.nwtype); newsSet({ types: t.length === News.TYPES.length ? null : t }); return true; }
   if (d.nwtypeall) { newsSet({ types: null }); return true; }
   if (d.nwimpall) { newsSet({ impact: News.IMPACTS.slice() }); return true; }
-  if (d.nwreset) { newsSet({ cur: News.CURRENCIES.slice(), impact: News.IMPACTS.slice(), types: null, range: "week", q: "" }); return true; }
+  if (d.nwreset) { newsSet({ metals: false, cur: News.CURRENCIES.slice(), impact: News.IMPACTS.slice(), types: null, range: "week", q: "" }); return true; }
   return false;
 }
 

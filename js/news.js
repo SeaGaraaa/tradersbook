@@ -6,7 +6,7 @@ export const CURRENCIES = ["USD", "EUR", "GBP", "JPY", "AUD", "NZD", "CAD", "CHF
 export const IMPACTS = ["High", "Medium", "Low", "Holiday"];
 export const RANGES = ["today", "tomorrow", "next", "week", "nextweek", "past"];
 
-export const DEFAULT = { cur: CURRENCIES.slice(), impact: ["High", "Medium", "Low", "Holiday"], types: null, range: "week", q: "", window: 15, notify: false };
+export const DEFAULT = { cur: CURRENCIES.slice(), impact: ["High", "Medium", "Low", "Holiday"], types: null, range: "week", q: "", metals: false, window: 15, notify: false };
 let F = { ...DEFAULT };
 let DATA = { events: [], fetched: "" };
 let loadedAt_ = 0;
@@ -64,6 +64,7 @@ function bounds(range, now = Date.now()) {
   if (range === "tomorrow") return [t0 + day, t0 + 2 * day];
   if (range === "next") return [now - 60 * 60e3, now + day]; // ближайшие 24 часа (и последний час)
   if (range === "past") return [now - 8 * 7 * day, now];
+  if (range === "ahead") return [now, Infinity];
   if (range === "nextweek") { // следующая неделя с воскресенья, как на Forex Factory
     const today = Math.floor(msToSerial(now)), wd = new Date((today - 25569) * 864e5).getUTCDay();
     const s = serialToMs(today - wd + 7);
@@ -72,11 +73,25 @@ function bounds(range, now = Date.now()) {
   return [t0, t0 + 7 * day]; // «7 дней»: с начала сегодняшнего дня, прошедшие дни не показываются
 }
 
+// Новости для металлов (XAU, XAG): календарь Metals Mine (пометка mm) и новости США, кроме аукционов, нефти и зерна —
+// неделя Metals Mine только текущая, а доллар двигает золото и серебро всегда.
+const NOT_METAL = /auction|usda|\bapi\b|\beia\b|crude|gasoline|distillate|cushing|heating oil|refinery|natural gas|baker hughes|mortgage/i;
+export const isMetal = (e) => !!e.mm || (e.cur === "USD" && !NOT_METAL.test(e.title));
+// Валюты фильтра или, в режиме «Металлы», новости металлов. События только из Metals Mine видны лишь в этом режиме.
+const fits = (e, f) => (f.metals ? isMetal(e) : e.src !== "mm" && (e.cur === "All" || f.cur.includes(e.cur)));
+
+// Фильтр ничего не нашёл: что ближайшее вне периода и сколько новостей за период с другим влиянием.
+export function nearest(f = F, now = Date.now()) {
+  const next = visible(DATA.events, { ...f, range: "ahead" }, now)[0] || null;
+  const other = visible(DATA.events, { ...f, impact: IMPACTS }, now).length;
+  return { next, other };
+}
+
 export function visible(events = DATA.events, f = F, now = Date.now()) {
   const [a, b] = bounds(f.range, now);
   const q = f.q.trim().toLowerCase();
   const types = f.types || TYPES; // null — все типы (и новые, если появятся)
-  let list = events.filter((e) => (e.cur === "All" || f.cur.includes(e.cur)) && f.impact.includes(e.impact) && types.includes(typeOf(e)) && e.ms >= a && e.ms < b && (!q || e.title.toLowerCase().includes(q)));
+  let list = events.filter((e) => fits(e, f) && f.impact.includes(e.impact) && types.includes(typeOf(e)) && e.ms >= a && e.ms < b && (!q || e.title.toLowerCase().includes(q)));
   if (f.range === "past") list = list.reverse();
   return list;
 }
@@ -84,7 +99,7 @@ export function visible(events = DATA.events, f = F, now = Date.now()) {
 // Сильные новости по валютам фильтра: ближайшая и «опасное окно» (N минут до и после выхода).
 export function danger(now = Date.now(), f = F) {
   const w = (Number(f.window) || 15) * 60e3;
-  const high = DATA.events.filter((e) => e.impact === "High" && e.exact && f.cur.includes(e.cur));
+  const high = DATA.events.filter((e) => e.impact === "High" && e.exact && ((e.src !== "mm" && f.cur.includes(e.cur)) || (f.metals && isMetal(e))));
   const active = high.filter((e) => now >= e.ms - w && now <= e.ms + w);
   const next = high.find((e) => e.ms > now) || null;
   return { active, next, window: w };
