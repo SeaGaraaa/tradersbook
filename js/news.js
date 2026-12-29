@@ -6,7 +6,7 @@ export const CURRENCIES = ["USD", "EUR", "GBP", "JPY", "AUD", "NZD", "CAD", "CHF
 export const IMPACTS = ["High", "Medium", "Low", "Holiday"];
 export const RANGES = ["today", "tomorrow", "next", "week", "nextweek", "past"];
 
-export const DEFAULT = { cur: CURRENCIES.slice(), impact: ["High", "Medium", "Low", "Holiday"], types: null, range: "week", q: "", metals: false, window: 15, notify: false };
+export const DEFAULT = { cur: CURRENCIES.slice(), impact: ["High", "Medium", "Low", "Holiday"], types: null, range: "week", q: "", assets: [], window: 15, notify: false };
 let F = { ...DEFAULT };
 let DATA = { events: [], fetched: "" };
 let loadedAt_ = 0;
@@ -15,7 +15,10 @@ export const filter = () => F;
 export function setFilter(json) {
   try {
     const d = typeof json === "string" ? JSON.parse(json || "null") : json;
-    if (d && typeof d === "object") F = { ...DEFAULT, ...d };
+    if (d && typeof d === "object") {
+      const { metals, ...rest } = d; // v84 хранила только «Металлы»
+      F = { ...DEFAULT, ...(metals ? { assets: ["metals"] } : {}), ...rest };
+    }
   } catch { /* испорченный фильтр — по умолчанию */ }
   lsSet("tj.news", JSON.stringify(F));
   return F;
@@ -75,10 +78,19 @@ function bounds(range, now = Date.now()) {
 
 // Новости для металлов (XAU, XAG): календарь Metals Mine (пометка mm) и новости США, кроме аукционов, нефти и зерна —
 // неделя Metals Mine только текущая, а доллар двигает золото и серебро всегда.
-const NOT_METAL = /auction|usda|\bapi\b|\beia\b|crude|gasoline|distillate|cushing|heating oil|refinery|natural gas|baker hughes|mortgage/i;
-export const isMetal = (e) => !!e.mm || (e.cur === "USD" && !NOT_METAL.test(e.title));
-// Валюты фильтра или, в режиме «Металлы», новости металлов. События только из Metals Mine видны лишь в этом режиме.
-const fits = (e, f) => (f.metals ? isMetal(e) : e.src !== "mm" && (e.cur === "All" || f.cur.includes(e.cur)));
+const NOISE = /auction|usda|\bapi\b|\beia\b|crude|gasoline|distillate|cushing|heating oil|refinery|natural gas|baker hughes|mortgage/i;
+export const isMetal = (e) => !!e.mm || (e.cur === "USD" && !NOISE.test(e.title));
+// Индексы: отдельного календаря у Forex Factory нет — новости отбираются по стране.
+// США (US30, NAS100, SPX500) — новости США; GER40 — Германия, еврозона (без отдельных данных других стран) и сильные новости США.
+const isUsIdx = (e) => e.src !== "mm" && (e.cur === "All" || (e.cur === "USD" && !NOISE.test(e.title)));
+const OTHER_EU = /^(french|italian|spanish|belgian|greek|portuguese|dutch|austrian|irish|finnish)\b/i;
+const isGer = (e) => e.src !== "mm" && (e.cur === "All" || (e.cur === "USD" && e.impact === "High")
+  || (e.cur === "EUR" && !OTHER_EU.test(e.title) && !NOISE.test(e.title)));
+export const ASSETS = { metals: isMetal, usidx: isUsIdx, ger40: isGer };
+export const ASSET_RU = { metals: "Металлы (XAU, XAG)", usidx: "Индексы США (US30, NAS100, SPX500)", ger40: "GER40" };
+const inAssets = (e, f) => f.assets.some((a) => ASSETS[a]?.(e));
+// Валюты фильтра или, если выбраны активы, новости этих активов. События только из Metals Mine видны лишь в «Металлах».
+const fits = (e, f) => (f.assets.length ? inAssets(e, f) : e.src !== "mm" && (e.cur === "All" || f.cur.includes(e.cur)));
 
 // Фильтр ничего не нашёл: что ближайшее вне периода и сколько новостей за период с другим влиянием.
 export function nearest(f = F, now = Date.now()) {
@@ -99,7 +111,7 @@ export function visible(events = DATA.events, f = F, now = Date.now()) {
 // Сильные новости по валютам фильтра: ближайшая и «опасное окно» (N минут до и после выхода).
 export function danger(now = Date.now(), f = F) {
   const w = (Number(f.window) || 15) * 60e3;
-  const high = DATA.events.filter((e) => e.impact === "High" && e.exact && ((e.src !== "mm" && f.cur.includes(e.cur)) || (f.metals && isMetal(e))));
+  const high = DATA.events.filter((e) => e.impact === "High" && e.exact && ((e.src !== "mm" && f.cur.includes(e.cur)) || inAssets(e, f)));
   const active = high.filter((e) => now >= e.ms - w && now <= e.ms + w);
   const next = high.find((e) => e.ms > now) || null;
   return { active, next, window: w };

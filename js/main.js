@@ -1329,6 +1329,8 @@ function newsLive() {
   return `<div class="nw-live calm"><div class="nw-live-ico">✓</div><div><div class="nw-live-h">${tr("Сильных новостей по выбранным валютам до конца недели нет")}</div></div></div>`;
 }
 
+const ASSET_HINT = { metals: "Металлы: календарь Metals Mine и новости США.", usidx: "Индексы США: новости США.",
+  ger40: "GER40: новости Германии и еврозоны и сильные новости США." };
 function renderNews() {
   const f = News.filter(), D = News.data(), now = Date.now();
   const mine = News.currenciesOf(S.lists.pair);
@@ -1384,11 +1386,12 @@ function renderNews() {
         <div class="chips">${News.IMPACTS.map((i) => chip(f.impact.includes(i), `data-nwimp="${i}"`, `<span class="imp-dot"></span>${tr(IMP_RU[i])}`, "imp-chip imp-" + i.toLowerCase())).join("")}</div>
       </div>
       <div class="nw-group">
-        <div class="nw-ghead"><span>${tr("Валюты и металлы")}</span>
+        <div class="nw-ghead"><span>${tr("Валюты и активы")}</span>
           ${mine.length ? `<button type="button" class="link-btn" data-nwmine="1">${tr("Мои активы: {c}", { c: mine.join(", ") })}</button>` : ""}
           <button type="button" class="link-btn" data-nwall="1">${tr("Все")}</button></div>
-        <div class="chips">${News.CURRENCIES.filter((c) => c !== "All").map((c) => chip(!f.metals && f.cur.includes(c), `data-nwcur="${c}"`, c)).join("")}${chip(f.metals, 'data-nwmetals="1"', tr("Металлы (XAU, XAG)"))}</div>
-        ${f.metals ? `<div class="hint nw-mhint">${tr("Только новости для металлов: календарь Metals Mine и новости США. Нажми валюту, чтобы вернуться к валютам.")}</div>` : ""}
+        <div class="chips">${News.CURRENCIES.filter((c) => c !== "All").map((c) => chip(!f.assets.length && f.cur.includes(c), `data-nwcur="${c}"`, c)).join("")}</div>
+        <div class="chips">${Object.keys(News.ASSETS).map((a) => chip(f.assets.includes(a), `data-nwasset="${a}"`, tr(News.ASSET_RU[a]))).join("")}</div>
+        ${f.assets.length ? `<div class="hint nw-mhint">${f.assets.map((a) => tr(ASSET_HINT[a])).join("<br>")}<br>${tr("Нажми валюту, чтобы вернуться к валютам.")}</div>` : ""}
       </div>
       <div class="nw-group">
         <div class="nw-ghead"><span>${tr("Тип события")}</span><button type="button" class="link-btn" data-nwtypeall="1">${tr("Все")}</button></div>
@@ -1421,15 +1424,15 @@ function newsClick(b) {
   const d = b.dataset, f = News.filter();
   const tog = (arr, x) => (arr.includes(x) ? arr.filter((y) => y !== x) : [...arr, x]);
   if (d.nwimp) { newsSet({ impact: tog(f.impact, d.nwimp) }); return true; }
-  if (d.nwmetals) { newsSet({ metals: !f.metals }); return true; }
-  if (d.nwcur) { newsSet(f.metals ? { metals: false, cur: f.cur.includes(d.nwcur) ? f.cur : [...f.cur, d.nwcur] } : { cur: tog(f.cur, d.nwcur) }); return true; }
-  if (d.nwmine) { newsSet({ metals: false, cur: News.currenciesOf(S.lists.pair) }); return true; }
-  if (d.nwall) { newsSet({ metals: false, cur: News.CURRENCIES.slice() }); return true; }
+  if (d.nwasset) { newsSet({ assets: tog(f.assets, d.nwasset) }); return true; }
+  if (d.nwcur) { newsSet(f.assets.length ? { assets: [], cur: f.cur.includes(d.nwcur) ? f.cur : [...f.cur, d.nwcur] } : { cur: tog(f.cur, d.nwcur) }); return true; }
+  if (d.nwmine) { newsSet({ assets: [], cur: News.currenciesOf(S.lists.pair) }); return true; }
+  if (d.nwall) { newsSet({ assets: [], cur: News.CURRENCIES.slice() }); return true; }
   if (d.nwrange) { newsSet({ range: d.nwrange }); return true; }
   if (d.nwtype) { const t = tog(f.types || News.TYPES, d.nwtype); newsSet({ types: t.length === News.TYPES.length ? null : t }); return true; }
   if (d.nwtypeall) { newsSet({ types: null }); return true; }
   if (d.nwimpall) { newsSet({ impact: News.IMPACTS.slice() }); return true; }
-  if (d.nwreset) { newsSet({ metals: false, cur: News.CURRENCIES.slice(), impact: News.IMPACTS.slice(), types: null, range: "week", q: "" }); return true; }
+  if (d.nwreset) { newsSet({ assets: [], cur: News.CURRENCIES.slice(), impact: News.IMPACTS.slice(), types: null, range: "week", q: "" }); return true; }
   return false;
 }
 
