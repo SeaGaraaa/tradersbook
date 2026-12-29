@@ -1292,3 +1292,6 @@ body.nb-dragmode, body.nb-dragmode * { cursor: grabbing !important; user-select:
 .shared-note .sh-busy { justify-content: center; }
 @media (max-width: 640px) { .sh-ov { place-items: end stretch; padding: 40px 0 0; } .sh-card { max-width: none; border-radius: 16px 16px 0 0; padding-bottom: calc(18px + env(safe-area-inset-bottom)); } }
 @media (max-width: 400px) { .shared-top .brand > span:last-child { display: none; } }
+.nb-tbtn.nb-share { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px 6px 11px; border-radius: 999px; font-weight: 600; color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, transparent); transition: background .15s; }
+.nb-tbtn.nb-share:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.nb-share svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

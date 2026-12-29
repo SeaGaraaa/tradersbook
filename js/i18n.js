@@ -23,7 +23,7 @@ export function applyStatic(root = document) {
 }
 
 export const EN = {
-  "↗ Поделиться": "↗ Share",
+  "Поделиться": "Share",
   "Поделиться стратегией": "Share strategy",
   "Название": "Title",
   "PDF-файл": "PDF file",

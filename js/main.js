@@ -988,7 +988,7 @@ function renderStrategy() {
     <div class="nb-top">
       <span class="nb-status" id="stStatus">${stStatusHtml()}</span>
       <span class="grow"></span>
-      <button type="button" class="nb-tbtn" data-act="st-share">${tr("↗ Поделиться")}</button>
+      <button type="button" class="nb-tbtn nb-share" data-act="st-share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M8 11H6.5A2.5 2.5 0 0 0 4 13.5v5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5v-5a2.5 2.5 0 0 0-2.5-2.5H16"/></svg>${tr("Поделиться")}</button>
       ${md.trim() || locked ? `<button type="button" class="nb-tbtn" data-act="st-lock">${locked ? tr("✎ Править") : tr("🔒 Только чтение")}</button>` : ""}
     </div>
     <header class="nb-head">
