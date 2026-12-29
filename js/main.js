@@ -12,6 +12,7 @@ import * as News from "./news.js";
 import * as Lot from "./lot.js";
 import * as AI from "./ai.js";
 import * as TV from "./tvread.js";
+import * as Share from "./share.js";
 import { sortable } from "./sortable.js";
 import * as Ticket from "./ticket.js";
 import { t as tr, setLang, applyStatic, LANG } from "./i18n.js";
@@ -987,6 +988,7 @@ function renderStrategy() {
     <div class="nb-top">
       <span class="nb-status" id="stStatus">${stStatusHtml()}</span>
       <span class="grow"></span>
+      <button type="button" class="nb-tbtn" data-act="st-share">${tr("↗ Поделиться")}</button>
       ${md.trim() || locked ? `<button type="button" class="nb-tbtn" data-act="st-lock">${locked ? tr("✎ Править") : tr("🔒 Только чтение")}</button>` : ""}
     </div>
     <header class="nb-head">
@@ -1111,6 +1113,31 @@ async function stUploadInsert(files) {
     setBusy(false);
   }
   return urls;
+}
+
+// Чужая стратегия по ссылке, «Скопировать к себе»: своя пустая — заменить, иначе добавить отдельной страницей в конец.
+async function stCopyShared() {
+  const id = Share.pendingCopy();
+  if (!id) return;
+  if (!auth.hasDrive()) { Share.dropPending(); toast(tr("Нет доступа к Google Drive — при входе отметь доступ к файлам"), true); return; }
+  setBusy(true);
+  toast(tr("Копирую стратегию…"));
+  try {
+    const had = !!(S.strategy || "").trim();
+    const md = await Share.copyShared(id, S.strategy || "");
+    Share.dropPending();
+    STL.ed?.destroy(); STL.ed = null;
+    stChanged(md);
+    STL.md = null; STL.path = [];
+    setView("strategy");
+    await stFlush();
+    if (!S.stDirty) toast(had ? tr("Стратегия добавлена отдельной страницей в конец твоей") : tr("Стратегия скопирована"));
+  } catch (e) {
+    if (!(e instanceof api.AuthError)) Share.dropPending(); // вход истёк — доделается после входа
+    handleErr(e);
+  } finally {
+    setBusy(false);
+  }
 }
 
 // Картинки, заранее положенные в скрытый лист StrategyImages, грузятся в Drive сами — один раз.
@@ -2255,6 +2282,11 @@ function strategyClick(b) {
     lsSet("tj.stlock", stLocked() ? "" : "1");
     STL.md = null; renderStrategy(); return true;
   }
+  if (a === "st-share") {
+    if (!(S.strategy || "").trim()) { toast(tr("Стратегия пока пустая"), true); return true; }
+    Share.openShare({ md: () => S.strategy || "", toast, fail: handleErr });
+    return true;
+  }
   if (a === "st-template") {
     STL.ed?.destroy(); STL.ed = null;
     stChanged(St.TEMPLATE[LANG] || St.TEMPLATE.ru);
@@ -3041,6 +3073,8 @@ function events() {
 }
 
 async function boot() {
+  const shared = new URLSearchParams(location.search).get("s");
+  if (shared !== null) { applyStatic(); return Share.showShared(shared, toast); } // стратегия по ссылке — без входа
   if (!CONFIG.clientId) return showSetup();
   const r = auth.handleRedirect();
   if (r?.error && !r.silent) toast(tr("Вход не выполнен: {e}", { e: r.error }), true);
@@ -3069,6 +3103,7 @@ async function boot() {
   setBusy(false);
   if (!(await reload())) return;
   if (sheet?.owner) backupShare();
+  stCopyShared();
   let d = null;
   try { d = JSON.parse(lsGet("tj.draft") || "null"); } catch { /* битый черновик */ }
   if (d?.form && !d.form.shots) { clearDraft(); d = null; } // черновик старой версии приложения

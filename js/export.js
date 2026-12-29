@@ -4,17 +4,17 @@ import * as CL from "./checklist.js";
 import { fmtDT } from "./util.js";
 import { t as tr } from "./i18n.js";
 
-const W = 1240; // ширина листа: A4 при 150 dpi
-const PAGE_H = Math.round(W * 297 / 210);
+export const W = 1240; // ширина листа: A4 при 150 dpi
+export const PAGE_H = Math.round(W * 297 / 210);
 const PAD = 72;
 const C = {
   bg: "#090a0c", panel: "#15171c", line: "#262a33", text: "#e9ebef", muted: "#8a93a3",
   accent: "#4adaa3", win: "#22c55e", lose: "#ef4444",
 };
-const FONT = '-apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+export const FONT = '-apple-system, "Segoe UI", Roboto, Arial, sans-serif';
 
 let logoP = null;
-function logo() {
+export function logo() {
   logoP ||= new Promise((res) => {
     const img = new Image();
     img.onload = () => res(img);
@@ -37,7 +37,7 @@ function wrap(ctx, text, maxW) {
   return lines;
 }
 
-function roundRect(ctx, x, y, w, h, r) {
+export function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + h, r);
@@ -206,7 +206,7 @@ const fileName = (run, ext) => {
   return `TB-checklist_${when}${run.pair ? "_" + run.pair : ""}.${ext}`;
 };
 
-function download(blob, name) {
+export function download(blob, name) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = name;
@@ -258,6 +258,7 @@ export async function exportPDF(run) {
 }
 
 // Минимальный PDF: на каждой странице одна JPEG-картинка во весь лист A4.
+// p.links (необязательно, в пикселях картинки): { x, y, w, h, page | url } — нажимаемые области.
 export function buildPdf(pages) {
   const enc = new TextEncoder();
   const parts = [];
@@ -269,12 +270,22 @@ export function buildPdf(pages) {
   const n = pages.length;
   // 1 — каталог, 2 — список страниц, далее на каждую страницу: страница, содержимое, картинка
   const pageObj = (i) => 3 + i * 3;
+  const annots = (p) => {
+    const k = PW / p.w, f = (v) => v.toFixed(2);
+    const a = (p.links || []).map((l) => {
+      let to = "";
+      if (l.page >= 0 && l.page < n) to = `/Dest [${pageObj(l.page)} 0 R /Fit]`;
+      else if (/^https?:/.test(l.url || "")) { try { to = `/A << /S /URI /URI (${new URL(l.url).href.replace(/[^\x21-\x7e]/g, encodeURIComponent).replace(/[\\()]/g, "\\$&")}) >>`; } catch { /* битая ссылка */ } }
+      return to && `<< /Type /Annot /Subtype /Link /Border [0 0 0] /Rect [${f(l.x * k)} ${f(PH - (l.y + l.h) * k)} ${f((l.x + l.w) * k)} ${f(PH - l.y * k)}] ${to} >>`;
+    }).filter(Boolean);
+    return a.length ? ` /Annots [${a.join(" ")}]` : "";
+  };
   push("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
   obj(1, () => push("<< /Type /Catalog /Pages 2 0 R >>"));
   obj(2, () => push(`<< /Type /Pages /Count ${n} /Kids [${pages.map((_, i) => `${pageObj(i)} 0 R`).join(" ")}] >>`));
   pages.forEach((p, i) => {
     const po = pageObj(i);
-    obj(po, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im${i} ${po + 2} 0 R >> >> /Contents ${po + 1} 0 R >>`));
+    obj(po, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im${i} ${po + 2} 0 R >> >> /Contents ${po + 1} 0 R${annots(p)} >>`));
     const content = `q ${PW} 0 0 ${PH} 0 0 cm /Im${i} Do Q`;
     obj(po + 1, () => push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
     obj(po + 2, () => {

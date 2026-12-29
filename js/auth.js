@@ -73,7 +73,7 @@ export function login({ silent = false } = {}) {
 }
 
 // Выход: забыть токен и всё, что на этом устройстве относится к пользователю (таблица, черновики, папка Drive).
-const USER_KEYS = ["tj.sheet", "tj.folder", "tj.draft", "tj.clrun", "tj.btIdea", HINT, SILENT, "tj.autosave"];
+const USER_KEYS = ["tj.sheet", "tj.folder", "tj.draft", "tj.clrun", "tj.btIdea", HINT, SILENT, "tj.autosave", "tj.stcopy", "tj.shtitle"];
 export function logout() {
   const t = token();
   forget();

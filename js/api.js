@@ -490,6 +490,66 @@ export function driveBlobUrl(id) {
   return blobCache.get(id);
 }
 
+// ---------- стратегия по ссылке ----------
+// Отдельная таблица только с копией стратегии: лист Strategy (gid 1) — base64 JSON кусками в колонке A,
+// лист Images (gid 2) — строка на картинку: имя, тип, base64 кусками. Основная таблица никому не открывается.
+export const SHARE_TEXT = 1, SHARE_IMAGES = 2;
+const SHARE_PROP = "tradersbookShare";
+const CHUNK = 45000; // предел ячейки — 50 000 символов
+const chunks = (s) => s.match(new RegExp(`[^]{1,${CHUNK}}`, "g")) || [""];
+
+export async function shareFind() {
+  const r = await json(`${DRIVE}?` + new URLSearchParams({
+    q: `appProperties has { key='${SHARE_PROP}' and value='1' } and 'me' in owners and trashed=false`,
+    fields: "files(id,modifiedTime,permissions(type))", orderBy: "createdTime", spaces: "drive",
+  }));
+  const f = (r.files || []).find((x) => (x.permissions || []).some((p) => p.type === "anyone"));
+  return f ? { id: f.id, at: f.modifiedTime } : null;
+}
+
+const patchFile = (id, body, query = "") => json(`${DRIVE}/${id}?fields=id${query}`, {
+  method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+});
+
+export async function sharePublish(id, title, data, images) {
+  const isNew = !id;
+  const name = `Trader'sBook — ${title}`;
+  if (isNew) {
+    id = (await post(SHEETS.replace(/\/$/, ""), {
+      properties: { title: name },
+      sheets: [
+        { properties: { sheetId: SHARE_TEXT, title: "Strategy", gridProperties: { rowCount: 200, columnCount: 1 } } },
+        { properties: { sheetId: SHARE_IMAGES, title: "Images", gridProperties: { rowCount: 500, columnCount: 26 } } },
+      ],
+    })).spreadsheetId;
+  }
+  try {
+    // метка нужна, чтобы потом найти файл и закрыть доступ
+    if (isNew) await patchFile(id, { appProperties: { [SHARE_PROP]: "1" } }, `&addParents=${await folderId()}`);
+    else { await patchFile(id, { name }); await post(`${SHEETS}${id}/values:batchClear`, { ranges: ["Strategy!A:A", "Images!A:Z"] }); }
+    const write = (ranges) => post(`${SHEETS}${id}/values:batchUpdate`, { valueInputOption: "RAW", data: ranges });
+    let part = [], size = 0;
+    for (let i = 0; i < images.length; i++) {
+      const [key, type, b64] = images[i];
+      part.push({ range: `Images!A${i + 1}`, values: [[key, type, ...chunks(b64)]] });
+      size += b64.length;
+      if (size > 1.5e6 || i === images.length - 1) { await write(part); part = []; size = 0; }
+    }
+    await write([{ range: "Strategy!A1", values: [["Trader'sBook: strategy shared by link (data for the app)"], ...chunks(data).map((x) => [x])] }]);
+    if (isNew) await post(`${DRIVE}/${id}/permissions?fields=id`, { role: "reader", type: "anyone", allowFileDiscovery: false });
+  } catch (e) {
+    if (isNew) await patchFile(id, { trashed: true }).catch(() => {}); // недоделанный файл не оставлять
+    throw e;
+  }
+  return { id, at: new Date().toISOString() };
+}
+
+export async function shareClose(id) {
+  const r = await json(`${DRIVE}/${id}?fields=permissions(id,type)`);
+  for (const p of r.permissions || []) if (p.type === "anyone") await call(`${DRIVE}/${id}/permissions/${p.id}`, { method: "DELETE" });
+  await patchFile(id, { trashed: true });
+}
+
 // Картинки стратегии, подготовленные заранее в скрытом листе StrategyImages
 // (A — имя файла, B — тип, C… — base64 кусками). Приложение переносит их в Drive и удаляет лист.
 const PENDING = "StrategyImages";
