@@ -85,6 +85,9 @@ function parseTrades(sheet, ncols, read = ncols) {
     if (read > ncols) t.mt5 = String(cellValue(cells[ncols]) || "");
     trades.push(t);
   });
+  // порядок — по времени входа, даже если строки на листе перемешаны; без даты — в конец
+  const at = (t) => { const x = parseDT(t.v[0]); return Number.isNaN(x) ? Number.MAX_VALUE : x; };
+  trades.sort((a, b) => at(a) - at(b) || a.n - b.n);
   return trades;
 }
 
@@ -296,7 +299,12 @@ export async function writeCells(book, n, changes) {
 }
 
 // Сортировка строк целиком (все колонки листа, как в sync.py), старые сверху.
-export async function sortSheet(book, sheetId, lastRow) {
+// Последняя строка читается с листа: append вставляет строку в середину («Таблица» Google короче журнала),
+// а sync.py мог дописать сделки, — по запомненному номеру последняя строка оставалась вне сортировки.
+export async function sortSheet(book, sheetId) {
+  const r = await json(`${SHEETS}${ID}/values/${encodeURIComponent(`${q(book.title)}!A:A`)}?valueRenderOption=UNFORMATTED_VALUE`);
+  const lastRow = (r.values || []).length;
+  if (lastRow < 3) return;
   await batch([{
     sortRange: {
       range: { sheetId, startRowIndex: 1, endRowIndex: lastRow, startColumnIndex: 0 },
@@ -306,12 +314,10 @@ export async function sortSheet(book, sheetId, lastRow) {
 }
 
 // Новая сделка: дописать в конец и отсортировать по времени входа (как sync.py).
-export async function appendRow(book, values, sheetId, lastKnownRow) {
-  const r = await post(`${SHEETS}${ID}/values/${encodeURIComponent(`${q(book.title)}!A1`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
+export async function appendRow(book, values, sheetId) {
+  await post(`${SHEETS}${ID}/values/${encodeURIComponent(`${q(book.title)}!A1`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
     { values: [values.slice(0, book.ncols)] });
-  const m = (r.updates?.updatedRange || "").match(/![A-Z]+(\d+)/);
-  const row = m ? +m[1] : lastKnownRow + 1;
-  await sortSheet(book, sheetId, Math.max(row, lastKnownRow));
+  await sortSheet(book, sheetId);
 }
 
 export async function deleteRow(sheetId, n) {
@@ -503,11 +509,11 @@ export async function dropPendingImages() {
 }
 
 // Несколько строк сразу (импорт сделок): одна запись и одна сортировка.
-export async function appendRows(book, rows, sheetId, lastKnownRow) {
+export async function appendRows(book, rows, sheetId) {
   if (!rows.length) return;
   await post(`${SHEETS}${ID}/values/${encodeURIComponent(`${q(book.title)}!A1`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`,
     { values: rows.map((v) => v.slice(0, book.ncols)) });
-  await sortSheet(book, sheetId, lastKnownRow + rows.length);
+  await sortSheet(book, sheetId);
 }
 
 // Фильтр вкладки «Новости» (Lists!G2, JSON) — один на все устройства пользователя.

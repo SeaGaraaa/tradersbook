@@ -1259,8 +1259,7 @@ async function cxAdd() {
       await api.writeCells(api.BOOKS.live, n, x.fill);
       filled++;
     }
-    const last = trades("live").reduce((m, t) => Math.max(m, t.n), 1);
-    if (picked.length) await api.appendRows(api.BOOKS.live, picked.map((x) => x.row), book("live").sheetId, last);
+    if (picked.length) await api.appendRows(api.BOOKS.live, picked.map((x) => x.row), book("live").sheetId);
     Conn.markImported(pv.items.filter((x) => !x.dup).map((x) => x.key)); // добавленные и снятые: потом не предлагаются сами
     const c = Conn.list().find((x) => x.id === pv.conn);
     if (c) { c.last = pv.at; Conn.upsert(c); }
@@ -2149,8 +2148,7 @@ async function impSave() {
     }
     const rows = picked.map((x) => formValues(x.f, S.lists.tf));
     const sheetId = S.books.bt?.sheetId ?? await api.ensureBacktest();
-    const last = trades("bt").reduce((m, t) => Math.max(m, t.n), 1);
-    await api.appendRows(api.BOOKS.bt, rows, sheetId, last);
+    await api.appendRows(api.BOOKS.bt, rows, sheetId);
     const hdr = trades("bt").headers || [];
     if (rows.some((v) => v[SCREENS]) && hdr[SCREENS] !== "Screens") await api.writeCells(api.BOOKS.bt, 1, [[SCREENS, "Screens"]]);
     IMP.items = IMP.items.filter((x) => !picked.includes(x));
@@ -2698,8 +2696,7 @@ async function saveEditor() {
   try {
     if (!ed.n) {
       const sheetId = ed.mode === "bt" ? (S.books.bt?.sheetId ?? await api.ensureBacktest()) : book("live").sheetId;
-      const last = trades(ed.mode).reduce((m, t) => Math.max(m, t.n), 1);
-      await api.appendRow(bk, v, sheetId, last);
+      await api.appendRow(bk, v, sheetId);
     } else {
       let t = old;
       if (!(await api.verifyRow(bk, t.n, ed.key.open, ed.key.pair))) {
@@ -2712,8 +2709,7 @@ async function saveEditor() {
       if (changes.length) await api.writeCells(bk, t.n, changes);
       // если поменяли время входа — пересортировать
       if (changes.some(([k]) => k === 0)) {
-        const last = trades(ed.mode).reduce((m, x) => Math.max(m, x.n), 1);
-        await api.sortSheet(bk, book(ed.mode).sheetId, last);
+        await api.sortSheet(bk, book(ed.mode).sheetId);
       }
     }
     // первая запись в колонки U / W — подписать их в заголовке
