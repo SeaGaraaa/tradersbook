@@ -1329,8 +1329,6 @@ function newsLive() {
   return `<div class="nw-live calm"><div class="nw-live-ico">✓</div><div><div class="nw-live-h">${tr("Сильных новостей по выбранным валютам до конца недели нет")}</div></div></div>`;
 }
 
-const ASSET_HINT = { metals: "Металлы: календарь Metals Mine и новости США.", usidx: "Индексы США: новости США.",
-  ger40: "GER40: новости Германии и еврозоны и сильные новости США." };
 function renderNews() {
   const f = News.filter(), D = News.data(), now = Date.now();
   const mine = News.currenciesOf(S.lists.pair);
@@ -1360,6 +1358,9 @@ function renderNews() {
     </div>`;
   }).join("");
   const chip = (on, attr, label, cls = "") => `<button type="button" class="chip ${cls} ${on ? "on" : ""}" ${attr}>${label}</button>`;
+  const assetBox = (key, title, items, hints) => `<div class="nw-sub"><div class="nw-ghead"><span>${tr(title)}</span><button type="button" class="link-btn" data-nwassets="${key}">${tr("Все")}</button></div>
+          <div class="chips">${items.map((a) => chip(f.assets.includes(a), `data-nwasset="${a}"`, a)).join("")}</div>
+          ${items.some((a) => f.assets.includes(a)) ? `<div class="hint nw-mhint">${hints.filter(Boolean).map((h) => tr(h)).join("<br>")}</div>` : ""}</div>`;
   let none = "";
   if (!list.length && D.events.length) {
     const { next, other } = News.nearest();
@@ -1386,12 +1387,14 @@ function renderNews() {
         <div class="chips">${News.IMPACTS.map((i) => chip(f.impact.includes(i), `data-nwimp="${i}"`, `<span class="imp-dot"></span>${tr(IMP_RU[i])}`, "imp-chip imp-" + i.toLowerCase())).join("")}</div>
       </div>
       <div class="nw-group">
-        <div class="nw-ghead"><span>${tr("Валюты и активы")}</span>
+        <div class="nw-ghead"><span>${tr("Валюты")}</span>
           ${mine.length ? `<button type="button" class="link-btn" data-nwmine="1">${tr("Мои активы: {c}", { c: mine.join(", ") })}</button>` : ""}
           <button type="button" class="link-btn" data-nwall="1">${tr("Все")}</button></div>
         <div class="chips">${News.CURRENCIES.filter((c) => c !== "All").map((c) => chip(!f.assets.length && f.cur.includes(c), `data-nwcur="${c}"`, c)).join("")}</div>
-        <div class="chips">${Object.keys(News.ASSETS).map((a) => chip(f.assets.includes(a), `data-nwasset="${a}"`, tr(News.ASSET_RU[a]))).join("")}</div>
-        ${f.assets.length ? `<div class="hint nw-mhint">${f.assets.map((a) => tr(ASSET_HINT[a])).join("<br>")}<br>${tr("Нажми валюту, чтобы вернуться к валютам.")}</div>` : ""}
+        ${f.assets.length ? `<div class="hint nw-mhint">${tr("Сейчас показаны новости выбранных активов. Нажми валюту, чтобы вернуться к валютам.")}</div>` : ""}
+        ${assetBox("metals", "Металлы", News.METALS, ["Календарь Metals Mine и новости США."])}
+        ${assetBox("idx", "Индексы", News.INDICES, [f.assets.some((a) => a !== "GER40" && News.INDICES.includes(a)) && "Индексы США: новости США.",
+          f.assets.includes("GER40") && "GER40: новости Германии и еврозоны и сильные новости США."])}
       </div>
       <div class="nw-group">
         <div class="nw-ghead"><span>${tr("Тип события")}</span><button type="button" class="link-btn" data-nwtypeall="1">${tr("Все")}</button></div>
@@ -1424,6 +1427,7 @@ function newsClick(b) {
   const d = b.dataset, f = News.filter();
   const tog = (arr, x) => (arr.includes(x) ? arr.filter((y) => y !== x) : [...arr, x]);
   if (d.nwimp) { newsSet({ impact: tog(f.impact, d.nwimp) }); return true; }
+  if (d.nwassets) { newsSet({ assets: [...new Set([...f.assets, ...(d.nwassets === "metals" ? News.METALS : News.INDICES)])] }); return true; }
   if (d.nwasset) { newsSet({ assets: tog(f.assets, d.nwasset) }); return true; }
   if (d.nwcur) { newsSet(f.assets.length ? { assets: [], cur: f.cur.includes(d.nwcur) ? f.cur : [...f.cur, d.nwcur] } : { cur: tog(f.cur, d.nwcur) }); return true; }
   if (d.nwmine) { newsSet({ assets: [], cur: News.currenciesOf(S.lists.pair) }); return true; }

@@ -7,6 +7,9 @@ export const IMPACTS = ["High", "Medium", "Low", "Holiday"];
 export const RANGES = ["today", "tomorrow", "next", "week", "nextweek", "past"];
 
 export const DEFAULT = { cur: CURRENCIES.slice(), impact: ["High", "Medium", "Low", "Holiday"], types: null, range: "week", q: "", assets: [], window: 15, notify: false };
+export const METALS = ["XAU", "XAG"];
+export const INDICES = ["US30", "NAS100", "SPX500", "GER40"];
+const ALL_ASSETS = [...METALS, ...INDICES];
 let F = { ...DEFAULT };
 let DATA = { events: [], fetched: "" };
 let loadedAt_ = 0;
@@ -18,6 +21,8 @@ export function setFilter(json) {
     if (d && typeof d === "object") {
       const { metals, ...rest } = d; // v84 хранила только «Металлы»
       F = { ...DEFAULT, ...(metals ? { assets: ["metals"] } : {}), ...rest };
+      const OLD = { metals: ["XAU", "XAG"], usidx: ["US30", "NAS100", "SPX500"], ger40: ["GER40"] }; // группы из v85
+      F.assets = [...new Set((F.assets || []).flatMap((a) => OLD[a] || [a]))].filter((a) => ALL_ASSETS.includes(a));
     }
   } catch { /* испорченный фильтр — по умолчанию */ }
   lsSet("tj.news", JSON.stringify(F));
@@ -86,8 +91,7 @@ const isUsIdx = (e) => e.src !== "mm" && (e.cur === "All" || (e.cur === "USD" &&
 const OTHER_EU = /^(french|italian|spanish|belgian|greek|portuguese|dutch|austrian|irish|finnish)\b/i;
 const isGer = (e) => e.src !== "mm" && (e.cur === "All" || (e.cur === "USD" && e.impact === "High")
   || (e.cur === "EUR" && !OTHER_EU.test(e.title) && !NOISE.test(e.title)));
-export const ASSETS = { metals: isMetal, usidx: isUsIdx, ger40: isGer };
-export const ASSET_RU = { metals: "Металлы (XAU, XAG)", usidx: "Индексы США (US30, NAS100, SPX500)", ger40: "GER40" };
+const ASSETS = { XAU: isMetal, XAG: isMetal, US30: isUsIdx, NAS100: isUsIdx, SPX500: isUsIdx, GER40: isGer };
 const inAssets = (e, f) => f.assets.some((a) => ASSETS[a]?.(e));
 // Валюты фильтра или, если выбраны активы, новости этих активов. События только из Metals Mine видны лишь в «Металлах».
 const fits = (e, f) => (f.assets.length ? inAssets(e, f) : e.src !== "mm" && (e.cur === "All" || f.cur.includes(e.cur)));
