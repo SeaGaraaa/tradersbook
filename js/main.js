@@ -1407,7 +1407,7 @@ function renderNews() {
       </div>
     </section>
     <section class="panel nw-list">
-      <div class="nw-row nw-thead"><div>${tr("Время")}</div><div>${tr("Валюта")}</div><div>${tr("Влияние")}</div><div>${tr("Событие")}</div><div>${tr("Факт")}</div><div>${tr("Прогноз")}</div><div>${tr("Пред.")}</div></div>
+      <div class="nw-row nw-thead"><div>${tr("Время")}</div><div>${tr("Актив")}</div><div>${tr("Влияние")}</div><div>${tr("Событие")}</div><div>${tr("Факт")}</div><div>${tr("Прогноз")}</div><div>${tr("Пред.")}</div></div>
       ${rows || none || `<div class="empty">${tr("Календарь загружается…")}</div>`}
     </section>
     <div class="hint nw-foot">${tr("Список и важность — Forex Factory (обновляется раз в час{t}). Факт, а также события, которых нет у Forex Factory (метка TV), — TradingView: сервер проверяет его каждые 10 минут{v}, поэтому факт появляется через 5–20 минут после выхода новости. ▲/▼ — факт выше или ниже прогноза.", { t: fetched ? tr(", последняя — в {h}", { h: hm(fetched.getTime()) }) : "", v: tvAt ? tr(", последняя проверка — в {h}", { h: hm(tvAt.getTime()) }) : "" })} ${News.loadedAt() ? tr("Приложение проверило в {h}.", { h: hm(News.loadedAt()) }) : ""}</div>
