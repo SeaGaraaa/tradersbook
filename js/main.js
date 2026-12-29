@@ -796,6 +796,51 @@ function openEditor(n, form = null) {
   renderEditor();
 }
 
+// ---------- Undo в карточке: шаг назад по изменениям формы (до сохранения) ----------
+// Набор текста в одном поле подряд — один шаг. Списки (POI, пары…) и записанные в таблицу сделки Undo не трогает.
+const HIST_MAX = 100;
+const HIST_NAMES = { open: "Open", close: "Close", pair: "Pair", dir: "Direction", session: "Session", result: "Result", poi: "POI", entry: "Entry",
+  rr: "RR", risk: "Risk", profit: "Profit", account: "Account", exit: "Exit", notes: "Notes", shots: "Скриншоты", idea: "Сетап" };
+const histSnap = (ed) => ({ s: JSON.stringify([ed.form, !!ed.profitManual]), touched: { ...ed.touched } });
+
+function histTrack(key = "") {
+  const ed = S.ed;
+  if (!ed) return;
+  const now = histSnap(ed);
+  if (!ed.hist) { ed.hist = []; ed.snap = now; }
+  if (now.s !== ed.snap.s) {
+    const t = Date.now();
+    if (!(key && key === ed.histKey && t - ed.histAt < 1500)) ed.hist.push(ed.snap);
+    if (ed.hist.length > HIST_MAX) ed.hist.shift();
+    ed.snap = now; ed.histKey = key; ed.histAt = t;
+  }
+  const b = $('#editor [data-act="undo"]');
+  if (b) b.disabled = !ed.hist.length;
+}
+
+function undoEdit() {
+  const ed = S.ed;
+  if (!ed || S.saving) return;
+  histTrack(); // несохранённый в истории ввод — тоже шаг
+  const prev = ed.hist.pop();
+  if (!prev) return;
+  const [form, manual] = JSON.parse(prev.s);
+  const was = JSON.parse(ed.snap.s)[0];
+  const k = Object.keys(HIST_NAMES).find((x) => JSON.stringify(was[x]) !== JSON.stringify(form[x]));
+  // тот же объект формы: на него ссылаются идущие загрузки скриншотов
+  for (const x of Object.keys(ed.form)) delete ed.form[x];
+  Object.assign(ed.form, form);
+  ed.profitManual = manual;
+  ed.touched = { ...prev.touched };
+  ed.snap = prev; ed.histKey = "";
+  if (ed.tv && !ed.tv.busy) ed.tv = null; // подсказка со скриншота относится к отменённым значениям
+  const focus = document.activeElement?.dataset?.k;
+  renderEditor();
+  if (focus) $(`#editor [data-k="${focus}"]`)?.focus({ preventScroll: true });
+  saveDraft();
+  toast(tr("Отменено: {f}", { f: k === "idea" && ed.mode === "bt" ? "Idea" : tr(HIST_NAMES[k] || "") }));
+}
+
 function closeEditor() {
   S.ed = null;
   $("#editor").hidden = true;
@@ -883,6 +928,7 @@ function renderEditor() {
       <div class="ed-head">
         <button class="btn ghost" data-act="cancel">${tr("Отмена")}</button>
         <div class="ed-title">${title}</div>
+        <button class="btn ghost ed-undo" data-act="undo" title="${tr("Отменить последнее изменение (Ctrl+Z)")}" aria-label="${tr("Отменить последнее изменение (Ctrl+Z)")}" disabled><span aria-hidden="true">↶</span><span class="ed-undo-t">Undo</span></button>
         <button class="btn primary" data-act="save">${tr("Сохранить")}</button>
       </div>
       <div class="ed-body">
@@ -922,6 +968,7 @@ function renderEditor() {
     </div>`;
   $("#editor .ed-body").scrollTop = scroll;
   hydrateThumbs($("#editor"));
+  histTrack();
 }
 
 // ---------- вкладка «Стратегия»: своя у каждого пользователя (лист Strategy его таблицы) ----------
@@ -2762,6 +2809,7 @@ function editorEvents() {
     if (!b || !S.ed) return;
     const f = S.ed.form;
     if (b.dataset.act === "cancel") { if (confirm(tr("Закрыть без сохранения?"))) { clearDraft(); closeEditor(); } return; }
+    if (b.dataset.act === "undo") return undoEdit();
     if (tvClick(b)) return;
     if (b.dataset.act === "sess-auto") { S.ed.form.sessionAuto = true; applyAutoSession(); return; }
     if (b.dataset.act === "bt-auto") { S.ed.profitManual = false; btAutoProfit(); return renderEditor(); }
@@ -2820,6 +2868,16 @@ function editorEvents() {
     if (!item) return;
     e.preventDefault();
     uploadTo(rowTf(e.target) || S.ed.activeTf, item.getAsFile());
+  });
+  // история для Undo — после обработчиков выше, которые меняют форму
+  el.addEventListener("click", () => histTrack());
+  for (const type of ["input", "change"]) el.addEventListener(type, (e) => histTrack(e.target.dataset.k || ""));
+  document.addEventListener("keydown", (e) => {
+    if (!S.ed || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.code !== "KeyZ" || !$("#viewer").hidden) return;
+    const t = e.target;
+    if (el.contains(t) && t.matches("input, textarea") && !t.dataset.k) return; // поля «новая запись» и ссылки — обычная отмена браузера
+    e.preventDefault();
+    undoEdit();
   });
 }
 

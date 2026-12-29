@@ -203,6 +203,8 @@ export const EN = {
   "Таблица изменилась — обновил данные, открой сделку ещё раз": "The sheet has changed — data refreshed, open the trade again",
   "Сделка удалена": "Trade deleted",
   "Закрыть без сохранения?": "Close without saving?",
+  "Отменить последнее изменение (Ctrl+Z)": "Undo the last change (Ctrl+Z)",
+  "Отменено: {f}": "Undone: {f}",
   "Убрать «{v}» из списка {l}?": "Remove “{v}” from the {l} list?",
   "таймфреймов": "timeframes",
   "Открыть оригинал": "Open original",

@@ -797,6 +797,11 @@ svg.zbars { width: 100%; height: auto; display: block; overflow: visible; }
 .ed-sheet { height: 100dvh; }
 .ed-foot { display: none; }
 .btn.saving { opacity: .75; pointer-events: none; }
+.ed-undo { display: inline-flex; align-items: center; gap: 6px; }
+.ed-undo > span:first-child { font-size: 18px; line-height: 1; }
+.ed-undo:disabled { opacity: .4; cursor: default; }
+.ed-title { min-width: 0; }
+@media (max-width: 640px) { .ed-undo-t { display: none; } .ed-head { gap: 8px; } }
 @media (max-width: 1000px) {
   .ed-foot { display: block; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--panel); }
   .ed-foot .btn { width: 100%; padding: 14px; font-size: 16px; font-weight: 700; border-radius: 12px; }
