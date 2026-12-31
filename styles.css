@@ -1295,3 +1295,26 @@ body.nb-dragmode, body.nb-dragmode * { cursor: grabbing !important; user-select:
 .nb-tbtn.nb-share { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px 6px 11px; border-radius: 999px; font-weight: 600; color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, transparent); transition: background .15s; }
 .nb-tbtn.nb-share:hover { color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); }
 .nb-share svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Инструкция «Как подключить торговый счёт» (экран API) */
+.gd { margin: 0; padding: 0; overflow: hidden; scroll-margin-top: 80px; }
+.gd summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; padding: 13px 40px 13px 14px; position: relative; }
+.gd summary::-webkit-details-marker { display: none; }
+.gd summary::after { content: "›"; position: absolute; right: 16px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 20px; line-height: 1; transition: transform .15s; }
+.gd details[open] > summary::after, .gd[open] > summary::after { transform: translateY(-50%) rotate(90deg); }
+.gd summary:hover { color: var(--accent); }
+.gd > summary small { font-size: 12.5px; }
+.gd-sec { border-top: 1px solid var(--line); }
+.gd-sec > summary { font-weight: 600; font-size: 14px; }
+.gd-body { padding: 0 14px 16px; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.gd-body ol { margin: 0; padding-left: 22px; }
+.gd-body li { margin: 0 0 7px; }
+.gd-body p { margin: 10px 0 0; color: var(--muted); }
+.gd-body a { color: var(--accent); }
+.gd-body dl { margin: 0 0 12px; }
+.gd-body dt { font-weight: 600; }
+.gd-body dd { margin: 2px 0 10px; color: var(--muted); }
+.gd-body .btn { margin-top: 12px; }
+.gd-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.gd-warn { border-left: 3px solid var(--imp-med); background: var(--bg); border-radius: 0 8px 8px 0; padding: 9px 12px; margin: 0 0 12px; }
+.set-link + .set-link { margin-top: 8px; }

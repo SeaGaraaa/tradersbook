@@ -8,6 +8,7 @@ import { exportPNG, exportPDF, exportAi } from "./export.js";
 import * as St from "./strategy.js";
 import * as NB from "./notion.js";
 import * as Conn from "./connect.js";
+import { guideHtml, trackGuide } from "./guide.js";
 import * as News from "./news.js";
 import * as Lot from "./lot.js";
 import * as AI from "./ai.js";
@@ -75,12 +76,16 @@ function renderSettings() {
         <button type="button" class="set-link" data-setapi="1">
           <span><b>${tr("Подключения и AI")}</b><small class="muted">${tr("Биржи и MT4/MT5 (перенос сделок), отчёт MT5 файлом, AI-разбор журнала и чтение скриншотов TradingView")}</small></span>
           <span class="set-arrow">›</span></button>
+        <button type="button" class="set-link" data-setguide="1">
+          <span><b>${tr("Как подключить торговый счёт")}</b><small class="muted">${tr("Пошаговая инструкция: MT4/MT5, проп-счета и биржи")}</small></span>
+          <span class="set-arrow">›</span></button>
       </div>
     </section>
   </div>`;
 }
 
 function settingsClick(b) {
+  if (b.dataset.setguide) { CX.guide.add(""); setView("connect"); $("#cxGuide")?.scrollIntoView({ block: "start" }); return true; }
   if (b.dataset.setapi) { setView("connect"); return true; }
   if (b.dataset.setlang) { if (b.dataset.setlang !== LANG) $("#lang")?.click(); setTimeout(() => S.view === "settings" && renderSettings(), 0); return true; }
   if (b.dataset.settheme) { const cur = document.documentElement.dataset.theme === "light" ? "light" : "dark"; if (b.dataset.settheme !== cur) $("#theme")?.click(); renderSettings(); return true; }
@@ -1158,7 +1163,7 @@ function autoGrow(ta) {
 }
 
 // ---------------- подключения: перенос сделок с бирж и торговых счетов ----------------
-const CX = { adding: "", form: {}, preview: null, msg: "", report: null };
+const CX = { adding: "", form: {}, preview: null, msg: "", report: null, guide: new Set() };
 const PERIODS = [["last", "с прошлой загрузки"], ["30", "30 дней"], ["90", "90 дней"], ["180", "180 дней"], ["all", "вся доступная история"]];
 
 function renderConnect() {
@@ -1181,13 +1186,14 @@ function renderConnect() {
     <div class="cx-head"><button type="button" class="btn ghost sm" data-act="cx-back">← ${tr("Настройки")}</button>
       <h2>API</h2><span class="muted">${tr("биржи и торговые счета")}</span></div>
     <div class="hint cx-note">${tr("Сделки переносятся в журнал сами: время, пара, направление, результат, Profit, а для MT — ещё Risk и RR по стопу. POI, вход, скриншоты и заметки дописываешь ты. Ключи хранятся только на этом устройстве и уходят только на сайт биржи или MetaApi. Создавай ключи только для чтения.")}</div>
+    ${pv ? "" : guideHtml(CX.guide)}
     ${pv ? "" : aiSettingsHtml()}
     ${CX.msg ? `<div class="panel cx-msg">${esc(CX.msg)}</div>` : ""}
     ${pv ? previewHtml(pv) : `
     <section class="panel"><h3>${tr("Мои подключения")}</h3>
       ${conns.length ? conns.map(card).join("") : `<div class="empty">${tr("Пока ничего не подключено")}</div>`}
     </section>
-    <section class="panel"><h3>${tr("Подключить")}</h3>
+    <section class="panel" id="cxAdd"><h3>${tr("Подключить")}</h3>
       <div class="chips">${Object.entries(Conn.SOURCES).map(([k, s]) => `<button type="button" class="chip ${CX.adding === k ? "on" : ""}" data-cxsrc="${k}">${esc(tr(s.name))}</button>`).join("")}
         <button type="button" class="chip ${CX.adding === "file" ? "on" : ""}" data-cxsrc="file">${tr("Отчёт MT4/MT5 (файл)")}</button></div>
       ${CX.adding === "file" ? reportForm() : ""}
@@ -1203,6 +1209,7 @@ function renderConnect() {
       <div class="hint cx-soon">${tr("Bitget, KuCoin, MEXC, Gate и Kraken не разрешают запросы из браузера — для них нужен свой посредник, это следующий шаг.")}</div>
     </section>`}
   </div>`;
+  trackGuide($("#view"), CX.guide);
 }
 
 function reportForm() {
@@ -1350,6 +1357,7 @@ async function cxAdd() {
 function connectClick(b) {
   const d = b.dataset, a = d.act;
   if (a === "cx-back") { setView("settings"); return true; }
+  if (d.gdgo) { CX.adding = d.gdgo; CX.form = {}; renderConnect(); $("#cxAdd")?.scrollIntoView({ behavior: "smooth", block: "start" }); return true; }
   if (d.cxsrc) { CX.adding = CX.adding === d.cxsrc ? "" : d.cxsrc; CX.form = {}; renderConnect(); return true; }
   if (a === "cx-cancel") { CX.adding = ""; CX.form = {}; renderConnect(); return true; }
   if (a === "cx-save") { cxSave(); return true; }

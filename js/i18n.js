@@ -23,6 +23,8 @@ export function applyStatic(root = document) {
 }
 
 export const EN = {
+  "Как подключить торговый счёт": "How to connect a trading account",
+  "Пошаговая инструкция: MT4/MT5, проп-счета и биржи": "Step-by-step guide: MT4/MT5, prop accounts and exchanges",
   "Поделиться": "Share",
   "Поделиться стратегией": "Share strategy",
   "Название": "Title",
